@@ -189,4 +189,17 @@ struct ZoomRosterReaderTests {
         #expect(roster.selfName == nil)
         #expect(roster.participants == ["Jo Kay", "Ben Ode"])
     }
+
+    /// Zoom 7.2 marks someone who joined without audio; that is a status,
+    /// not part of their name, so they are not listed twice.
+    @Test
+    func noAudioConnectedIsAStatusNotAName() {
+        #expect(ZoomRosterParser.tile(from: "Bani Singh, No audio connected")?.name == "Bani Singh")
+        #expect(ZoomRosterParser.tile(from: "Bani Singh, No audio connected, Video off")?.name == "Bani Singh")
+        let reading = ZoomRosterParser.reading(from: window(tiles: [
+            tile("Bani Singh, No audio connected, Video off", 160, 90),
+            tile("Bani Singh, Computer audio muted, Video off", 160, 90),
+        ]))
+        #expect(reading.participants == ["Bani Singh"])
+    }
 }

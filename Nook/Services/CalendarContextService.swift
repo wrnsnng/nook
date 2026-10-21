@@ -16,6 +16,23 @@ struct CalendarMeetingEvent: Hashable, Sendable {
     /// When the event is scheduled to end; nil in tests and older callers.
     var endDate: Date?
 
+    /// An invitee as a person's name. Calendars hand back the address when an
+    /// invitation carries no display name, and "nick.doherty@example.com" is
+    /// not something to label a voice with; its local part usually is the
+    /// name, "Nick Doherty", which also lets it match the same person's Zoom
+    /// name and appear once.
+    static func displayName(_ raw: String?) -> String? {
+        guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else {
+            return nil
+        }
+        guard let at = raw.firstIndex(of: "@") else { return raw }
+        let words = raw[..<at]
+            .split(whereSeparator: { ".-_".contains($0) })
+            .filter { !$0.isEmpty && !$0.allSatisfy(\.isNumber) }
+            .map { $0.prefix(1).uppercased() + $0.dropFirst().lowercased() }
+        return words.isEmpty ? nil : words.joined(separator: " ")
+    }
+
     var key: String { "\(startDate.timeIntervalSince1970)|\(title)" }
 }
 
@@ -86,7 +103,7 @@ struct EventKitCalendarProvider: CalendarEventProviding {
                     isRecurring: event.hasRecurrenceRules,
                     attendeeNames: (event.attendees ?? [])
                         .filter { !$0.isCurrentUser && $0.participantType == .person }
-                        .compactMap(\.name),
+                        .compactMap { CalendarMeetingEvent.displayName($0.name) },
                     endDate: event.endDate
                 )
             }

@@ -189,7 +189,11 @@ enum ZoomRosterParser {
         let lower = field.lowercased()
         if lower.hasSuffix("audio unmuted") { return .some(true) }
         if lower.hasSuffix("audio muted") { return .some(false) }
-        if lower.hasPrefix("video ") || lower == "no audio" || lower.hasPrefix("telephone")
+        // Zoom 7.2 adds "No audio connected" for someone who has joined
+        // without audio; read as part of the name, it made a second
+        // participant out of everyone who joined that way. Any trailing field
+        // about audio or video is Zoom's, not a person's.
+        if lower.contains("audio") || lower.hasPrefix("video ") || lower.hasPrefix("telephone")
             || lower.hasPrefix("screen sharing") || lower == "pinned" || lower == "spotlighted" {
             return .some(nil)
         }
