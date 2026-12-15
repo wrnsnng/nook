@@ -342,6 +342,30 @@ struct AudioExtractionTests {
         #expect(try Data(contentsOf: output) == (changed == "source" ? original : external))
     }
 
+    /// Sync clients and the security agents on managed Macs write extended
+    /// attributes onto files they look at. That changes no audio, so an
+    /// export that sees it happen still completes.
+    @Test
+    func metadataWrittenDuringExportIsNotAChange() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = try await capture(in: root, tones: [Tone(440)])
+        let output = root.appendingPathComponent("result.m4a")
+        try await AudioExtractor.extractAudio(from: [source], to: output, export: { asset, mix, staged in
+            let value = Data("scanned".utf8)
+            let status = value.withUnsafeBytes {
+                setxattr(source.path, "com.example.agent-scanned", $0.baseAddress, value.count, 0, 0)
+            }
+            #expect(status == 0)
+            guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
+                throw AudioExtractionError.cannotCreateExporter
+            }
+            exporter.audioMix = mix
+            try await exporter.export(to: staged, as: .m4a)
+        })
+        #expect(FileManager.default.fileExists(atPath: output.path))
+    }
+
     private struct Tone {
         let frequency: Double
         let right: Double?

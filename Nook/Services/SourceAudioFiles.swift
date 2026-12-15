@@ -118,8 +118,19 @@ enum SourceAudioFiles {
         let size: Int64
         let modifiedSeconds: Int
         let modifiedNanoseconds: Int
+        // Still written, so receipts stay readable by earlier versions, but
+        // never compared: a metadata-only touch moves it (see
+        // `NoteCombiner.AudioFileSnapshot`), and comparing it threw away the
+        // meeting-side track of every recording a sync client or security
+        // agent had looked at.
         let changedSeconds: Int
         let changedNanoseconds: Int
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.device == rhs.device && lhs.inode == rhs.inode && lhs.size == rhs.size
+                && lhs.modifiedSeconds == rhs.modifiedSeconds
+                && lhs.modifiedNanoseconds == rhs.modifiedNanoseconds
+        }
 
         static func read(_ url: URL) throws -> Self {
             var info = stat()
