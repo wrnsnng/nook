@@ -1480,6 +1480,10 @@ final class MeetingCoordinator: ObservableObject {
             } else if liveTranscriber.isRunning {
                 await liveTranscriber.cancel()
             }
+            // Which step gave up, not why: the journal takes no error text.
+            // Every such meeting otherwise looks the same, a note rebuilt from
+            // the live captions.
+            NookEventLog.write(.init(failedAt: phase))
             if transcriptFirstScaffold == nil,
                !(error is DurableMeetingNoteUnavailable),
                await saveLiveCaptionNote(

@@ -204,3 +204,25 @@ struct MeetingSpeakerSeparationTests {
         return url
     }
 }
+
+/// The local journal names the step a meeting failed at, and why its voices
+/// were or were not separated, so a note rebuilt from live captions or left
+/// with "Meeting" can be traced without any of its content.
+@MainActor
+struct MeetingDiagnosticEventTests {
+    @Test
+    func aFailureIsLoggedWithTheStepItReached() {
+        #expect(NookEventLog.Event(failedAt: .recording(title: "Sync", startedAt: .now)) == .meetingFailedStopping)
+        #expect(NookEventLog.Event(failedAt: .processing(.preparing)) == .meetingFailedPreparing)
+        #expect(NookEventLog.Event(failedAt: .processing(.transcribing)) == .meetingFailedTranscribing)
+        #expect(NookEventLog.Event(failedAt: .processing(.saving)) == .meetingFailedSaving)
+    }
+
+    @Test
+    func everySeparationOutcomeHasItsOwnEvent() {
+        let outcomes: [MeetingSpeakerSeparation.Outcome] = [
+            .separated, .turnedOff, .modelsMissing, .noMeetingSide, .noMeetingTrack, .noVoices, .failed,
+        ]
+        #expect(Set(outcomes.map { NookEventLog.Event($0).rawValue }).count == outcomes.count)
+    }
+}
