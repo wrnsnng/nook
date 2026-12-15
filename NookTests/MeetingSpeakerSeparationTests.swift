@@ -34,10 +34,12 @@ struct MeetingSpeakerSeparationTests {
         defer { try? FileManager.default.removeItem(at: root) }
         let capture = try await labelledCapture(in: root, systemSource: .system)
 
-        let labelled = await MeetingSpeakerSeparation.labelled(
+        let result = await MeetingSpeakerSeparation.separated(
             transcript(), recordingURLs: [capture], isEnabled: true
         )
+        let labelled = result.transcript
 
+        #expect(result.outcome == .separated)
         #expect(labelled.map(\.speaker) == ["Unclear · voice 1", nil, "Unclear · voice 2", "Unclear · voice 1"])
         #expect(labelled[1].speakerLabel == "You")
     }
@@ -51,10 +53,11 @@ struct MeetingSpeakerSeparationTests {
         let capture = try await labelledCapture(in: root, systemSource: nil)
 
         let original = transcript()
-        let labelled = await MeetingSpeakerSeparation.labelled(
+        let result = await MeetingSpeakerSeparation.separated(
             original, recordingURLs: [capture], isEnabled: true
         )
-        #expect(labelled == original)
+        #expect(result.transcript == original)
+        #expect(result.outcome == .noMeetingTrack)
     }
 
     /// Turning the setting off keeps "Meeting" and reads no audio at all.
@@ -67,18 +70,39 @@ struct MeetingSpeakerSeparationTests {
             isEnabled: false
         )
         #expect(labelled == original)
+        let result = await MeetingSpeakerSeparation.separated(
+            original,
+            recordingURLs: [URL(fileURLWithPath: "/nonexistent/capture.mov")],
+            isEnabled: false
+        )
+        #expect(result.outcome == .turnedOff)
     }
 
     /// A capture that cannot be read never costs the meeting its note.
     @Test
     func anUnreadableRecordingLeavesTheTranscriptUnchanged() async throws {
         let original = transcript()
-        let labelled = await MeetingSpeakerSeparation.labelled(
+        let result = await MeetingSpeakerSeparation.separated(
             original,
             recordingURLs: [URL(fileURLWithPath: "/nonexistent/capture.mov")],
             isEnabled: true
         )
-        #expect(labelled == original)
+        #expect(result.transcript == original)
+        #expect(result.outcome == .failed)
+    }
+
+    /// With nothing heard from the meeting side there is nothing to separate,
+    /// and the log says so rather than reporting a failure.
+    @Test
+    func aTranscriptWithNoMeetingSideSaysSo() async throws {
+        let original = transcript().filter { $0.source == .microphone }
+        let result = await MeetingSpeakerSeparation.separated(
+            original,
+            recordingURLs: [URL(fileURLWithPath: "/nonexistent/capture.mov")],
+            isEnabled: true
+        )
+        #expect(result.transcript == original)
+        #expect(result.outcome == .noMeetingSide)
     }
 
     // MARK: - Fixtures

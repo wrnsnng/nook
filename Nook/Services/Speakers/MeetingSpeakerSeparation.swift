@@ -20,18 +20,43 @@ enum SpeakerSeparationPreference {
 /// the audio) leaves the transcript exactly as it was, "Meeting" and all; a
 /// meeting is never lost or delayed into failure over who said what.
 enum MeetingSpeakerSeparation {
+    /// Why a transcript did or did not get separated voices. Every way out
+    /// leaves the meeting side labelled "Meeting", so without this the causes
+    /// look identical in a finished note.
+    enum Outcome: Equatable, Sendable {
+        case separated
+        case turnedOff
+        case modelsMissing
+        /// Nothing in the transcript came from the meeting side.
+        case noMeetingSide
+        /// No capture carried a separate meeting-side track.
+        case noMeetingTrack
+        /// The audio held no voice the engine could place.
+        case noVoices
+        case failed
+    }
+
     static func labelled(
         _ transcript: [TranscriptSegment],
         recordingURLs: [URL],
         service: SpeakerDiarizationService = SpeakerDiarizationService(),
         isEnabled: Bool = SpeakerSeparationPreference.isEnabled()
     ) async -> [TranscriptSegment] {
-        guard
-            isEnabled,
-            service.modelsAvailable,
-            transcript.contains(where: { $0.source == .system })
-        else {
-            return transcript
+        await separated(
+            transcript, recordingURLs: recordingURLs, service: service, isEnabled: isEnabled
+        ).transcript
+    }
+
+    static func separated(
+        _ transcript: [TranscriptSegment],
+        recordingURLs: [URL],
+        service: SpeakerDiarizationService = SpeakerDiarizationService(),
+        isEnabled: Bool = SpeakerSeparationPreference.isEnabled()
+    ) async -> (transcript: [TranscriptSegment], outcome: Outcome) {
+        guard isEnabled else { return (transcript, .turnedOff) }
+        guard service.modelsAvailable else { return (transcript, .modelsMissing) }
+        guard transcript.contains(where: { $0.source == .system }) else {
+            return (transcript, .noMeetingSide)
         }
 
         let directory: URL
@@ -44,7 +69,7 @@ enum MeetingSpeakerSeparation {
                 [.posixPermissions: 0o700], ofItemAtPath: directory.path
             )
         } catch {
-            return transcript
+            return (transcript, .failed)
         }
         defer { try? FileManager.default.removeItem(at: directory) }
 
@@ -58,7 +83,7 @@ enum MeetingSpeakerSeparation {
                 // recordings, or ones whose source package did not
                 // complete). A mixed recording would separate the user's own
                 // voice as a speaker, so nothing is labelled.
-                return transcript
+                return (transcript, .noMeetingTrack)
             }
             try FileManager.default.setAttributes(
                 [.posixPermissions: 0o600], ofItemAtPath: meetingSide.path
@@ -68,9 +93,10 @@ enum MeetingSpeakerSeparation {
                 SpeakerAttribution.assign(segments: transcript, turns: turns, audio: .systemTrack),
                 in: transcript
             )
-            return SpeakerNames.apply(assignments, to: transcript)
+            guard !assignments.isEmpty else { return (transcript, .noVoices) }
+            return (SpeakerNames.apply(assignments, to: transcript), .separated)
         } catch {
-            return transcript
+            return (transcript, .failed)
         }
     }
 }

@@ -1379,9 +1379,11 @@ final class MeetingCoordinator: ObservableObject {
             // collide with names the user already gave that note.
             if draft.attachedNoteID == nil {
                 phase = .processing(.separatingSpeakers)
-                transcript = await MeetingSpeakerSeparation.labelled(
+                let separation = await MeetingSpeakerSeparation.separated(
                     transcript, recordingURLs: recordingURLs
                 )
+                transcript = separation.transcript
+                NookEventLog.write(.init(separation.outcome))
                 try Task.checkCancellation()
                 // Names from the meeting app, only where its active-speaker
                 // highlight clearly matches one separated voice.
@@ -1393,6 +1395,7 @@ final class MeetingCoordinator: ObservableObject {
             // A recording started from an existing note joins that note
             // instead of creating one; everything downstream differs.
             if draft.attachedNoteID != nil {
+                NookEventLog.write(.speakersSkippedForAddedRecording)
                 let target = try requireAttachedTarget(for: draft)
                 let (saved, cleanupFailures) = try await appendFinalizedSession(
                     to: target,
