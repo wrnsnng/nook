@@ -6,9 +6,38 @@ contribute.
 
 ## Current release
 
-Nook 1.24.0 (build 44) is the current public release, published October 15,
-2026: Zoom speaker names (PR #51), early library browsing while a large
-library loads (PR #46) and Dock presence derived from open windows (PR #52).
+Nook 1.24.1 (build 45) is the current public release, published December 16,
+2026: recordings tagged by sync or security software no longer fail and fall
+back to live captions, Zoom attendees without audio are no longer listed
+twice, invitees known only by address are offered by name, and the recovery
+message in the sidebar is no longer cut off (PR #59), plus closing a window
+while Nook is hidden no longer drops it from the Dock (PR #56). It is the
+first release built on an **Amp Mac satellite** (macOS 27.2, Xcode 27.3
+27C47) rather than the maintainer's Mac: `Scripts/build-distribution-app.sh`
+ran from a fresh clone of
+[60489d0](https://github.com/wrnsnng/nook/commit/60489d09f620e0e8d513f42f5e380561e2ec95d2),
+skipping only `NotchPanelChoreographyTests`, which crashes the test host on
+macOS 27.2 satellites (1,420 tests passed). The release-note summary was
+finalised afterwards in
+[73aba1d](https://github.com/wrnsnng/nook/commit/73aba1d75f8097100917a0cf180c116e4f8faf20),
+which changes no shipped bytes. `release-update.sh` cannot run unmodified on a
+satellite (it needs a notarytool keychain profile and a login-keychain Sparkle
+key), so its steps were run by hand with an App Store Connect API key and a
+Sparkle key file, both deleted afterwards. It was released at the maintainer's
+direction **without** the hands-on acceptance under
+[Manual release acceptance](#manual-release-acceptance). Developer ID signed
+(team V2KY59725J, designated requirement identical to 1.24.0), notarized,
+stapled and Gatekeeper accepted. The archive, all five deltas and the feed
+were verified against their EdDSA signatures and byte-compared after upload,
+and each delta applied to its base app reproduces the signed 1.24.1 app file
+for file. On the satellite, installed 1.24.0 updated itself to 1.24.1 through
+Check for Updates against a private copy of the feed, keeping its signature
+and designated requirement. The previous appcast is retained privately for
+rollback.
+
+Before it, 1.24.0 (build 44, October 15): Zoom speaker names (PR #51), early
+library browsing while a large library loads (PR #46) and Dock presence
+derived from open windows (PR #52).
 It was built locally on Xcode 27.0 (27A266a) with
 `Scripts/build-distribution-app.sh` from a clean checkout of
 [fb95ea1](https://github.com/wrnsnng/nook/commit/fb95ea16b2bac2c16b52571bfd338bf535f27e35)
@@ -60,7 +89,8 @@ hands-on acceptance described under
 - The test action passes a temporary `storageDirectory` to the test host.
   Without it, a fresh local build scanned `~/Documents/Nook`, waited on the
   Documents privacy prompt and stalled the whole run.
-- Releases: [v1.24.0](https://github.com/wrnsnng/nook-releases/releases/tag/v1.24.0),
+- Releases: [v1.24.1](https://github.com/wrnsnng/nook-releases/releases/tag/v1.24.1),
+  [v1.24.0](https://github.com/wrnsnng/nook-releases/releases/tag/v1.24.0),
   [v1.23.1](https://github.com/wrnsnng/nook-releases/releases/tag/v1.23.1),
   [v1.23.0](https://github.com/wrnsnng/nook-releases/releases/tag/v1.23.0),
   [v1.22.2](https://github.com/wrnsnng/nook-releases/releases/tag/v1.22.2),
