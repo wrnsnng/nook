@@ -2629,6 +2629,66 @@ private struct LibraryLiveSection: View {
     }
 }
 
+/// The outcome of the last recovery action, under the recordings list.
+///
+/// The sidebar is narrow and its rows do not always grow to fit, so a failure
+/// reason was cut off mid-sentence, and that sentence is the only clue to why
+/// a recording would not recover. A few lines show in place; clicking opens
+/// the whole message, which can be selected or copied from there, from the
+/// row's context menu, or read in its tooltip.
+private struct RecoveryMessageRow: View {
+    let message: String
+    @State private var showsFullMessage = false
+
+    var body: some View {
+        Button {
+            showsFullMessage = true
+        } label: {
+            Label {
+                Text(message)
+                    .font(.caption)
+                    .lineLimit(3)
+                    .truncationMode(.tail)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } icon: {
+                Image(systemName: "info.circle")
+            }
+            .foregroundStyle(.secondary)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(message)
+        .accessibilityLabel(message)
+        .accessibilityHint("Shows the full message")
+        .contextMenu {
+            Button("Copy Message") { Self.copy(message) }
+        }
+        .popover(isPresented: $showsFullMessage, arrowEdge: .trailing) {
+            VStack(alignment: .leading, spacing: NookSpacing.small) {
+                ScrollView {
+                    Text(message)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxHeight: 240)
+                HStack {
+                    Spacer()
+                    Button("Copy") { Self.copy(message) }
+                }
+            }
+            .padding()
+            .frame(width: 320)
+        }
+    }
+
+    private static func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+}
+
 /// A quiet, actionable place for recordings that never became notes.
 ///
 /// Recovery belongs beside the library's notes because that is where a person
@@ -2683,15 +2743,7 @@ private struct LibraryRecoverySection: View {
                 }
 
                 if let message = recovery.message {
-                    Label {
-                        Text(message)
-                            .font(.caption)
-                            .fixedSize(horizontal: false, vertical: true)
-                    } icon: {
-                        Image(systemName: "info.circle")
-                    }
-                    .foregroundStyle(.secondary)
-                    .accessibilityLabel(message)
+                    RecoveryMessageRow(message: message)
                 }
 
                 if recovery.isWorking {

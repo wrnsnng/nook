@@ -196,4 +196,20 @@ struct SpeakerNameMatchingTests {
         let roster = MeetingRoster(activeSpeakers: highlighted("Ana Ruiz", from: 11, to: 14))
         #expect(SpeakerNameMatching.names(for: transcript, roster: roster) == ["Speaker 1": "Ana Ruiz"])
     }
+
+    /// Invitees without a display name arrive as addresses; they are offered
+    /// as names, and once when Zoom already listed the same person.
+    @MainActor
+    @Test
+    func inviteeAddressesBecomeNames() {
+        #expect(CalendarMeetingEvent.displayName("nick.doherty@example.com") == "Nick Doherty")
+        #expect(CalendarMeetingEvent.displayName("ana_ruiz2@example.com") == "Ana Ruiz2")
+        #expect(CalendarMeetingEvent.displayName("Ana Ruiz") == "Ana Ruiz")
+        #expect(CalendarMeetingEvent.displayName("  ") == nil)
+        let names = MeetingCoordinator.participantNames(
+            roster: MeetingRoster(participants: ["Nick Doherty"]),
+            invitees: ["nick.doherty@example.com", "cy.lam@example.com"].compactMap(CalendarMeetingEvent.displayName)
+        )
+        #expect(names == ["Nick Doherty", "Cy Lam"])
+    }
 }

@@ -40,6 +40,27 @@ struct SourceAudioRecordingTests {
         #expect(abs(try await AVURLAsset(url: output).load(.duration).seconds - 1.5) < 0.005)
     }
 
+    /// A finished meeting-side track stays usable after something writes
+    /// metadata onto it, as sync clients and security agents do.
+    @Test
+    func metadataWrittenAfterCompletionKeepsTheSeparateTrack() async throws {
+        let root = try directory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let original = try primary(in: root)
+        let writer = try SourceAudioRecording(captureURL: original)
+        writer.append(try sample(880, start: 100, channels: 2, interleaved: false), source: .system)
+        #expect(await writer.finish(at: time(101)), Comment(rawValue: writer.failureDescription ?? "No writer error"))
+        let audio = try #require(SourceAudioFiles.completedAudio(for: original))
+        let value = Data("scanned".utf8)
+        for url in [original, audio] {
+            let status = value.withUnsafeBytes {
+                setxattr(url.path, "com.example.agent-scanned", $0.baseAddress, value.count, 0, 0)
+            }
+            #expect(status == 0)
+        }
+        #expect(SourceAudioFiles.completedAudio(for: original) == audio)
+    }
+
     @Test(arguments: [false, true])
     func aResumedSittingCannotIncludeQueuedAudioFromItsPausedInterval(interleaved: Bool) async throws {
         let root = try directory()

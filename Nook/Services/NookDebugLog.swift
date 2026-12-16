@@ -35,6 +35,20 @@ enum NookEventLog {
         case speakersZoomRead = "speakers.zoom-read"
         case speakersZoomActiveSpeakerSeen = "speakers.zoom-active-speaker-seen"
         case speakersNamedFromZoom = "speakers.named-from-zoom"
+        case speakersSeparated = "speakers.separated"
+        case speakersSeparationOff = "speakers.separation-off"
+        case speakersSeparationModelsMissing = "speakers.separation-models-missing"
+        case speakersSeparationNoMeetingSide = "speakers.separation-no-meeting-side"
+        case speakersSeparationNoMeetingTrack = "speakers.separation-no-meeting-track"
+        case speakersSeparationNoVoices = "speakers.separation-no-voices"
+        case speakersSeparationFailed = "speakers.separation-failed"
+        case speakersSkippedForAddedRecording = "speakers.skipped-for-added-recording"
+        case meetingFailedStopping = "meeting.failed-stopping-capture"
+        case meetingFailedPreparing = "meeting.failed-preparing-audio"
+        case meetingFailedRefining = "meeting.failed-refining"
+        case meetingFailedTranscribing = "meeting.failed-transcribing"
+        case meetingFailedSeparating = "meeting.failed-separating"
+        case meetingFailedSaving = "meeting.failed-saving"
         case summaryGenerated = "summary.generated"
         case summaryGenerationFailed = "summary.generation-failed"
         case summaryModelUnavailable = "summary.model-unavailable"
@@ -117,3 +131,31 @@ enum NookDebugLog {
     }
 }
 #endif
+
+extension NookEventLog.Event {
+    init(_ outcome: MeetingSpeakerSeparation.Outcome) {
+        switch outcome {
+        case .separated: self = .speakersSeparated
+        case .turnedOff: self = .speakersSeparationOff
+        case .modelsMissing: self = .speakersSeparationModelsMissing
+        case .noMeetingSide: self = .speakersSeparationNoMeetingSide
+        case .noMeetingTrack: self = .speakersSeparationNoMeetingTrack
+        case .noVoices: self = .speakersSeparationNoVoices
+        case .failed: self = .speakersSeparationFailed
+        }
+    }
+}
+
+extension NookEventLog.Event {
+    /// The step a meeting's processing had reached when it failed.
+    init(failedAt phase: MeetingPhase) {
+        switch phase {
+        case .processing(.preparing), .processing(.discarding): self = .meetingFailedPreparing
+        case .processing(.refining): self = .meetingFailedRefining
+        case .processing(.transcribing): self = .meetingFailedTranscribing
+        case .processing(.separatingSpeakers): self = .meetingFailedSeparating
+        case .processing(.summarizing), .processing(.saving): self = .meetingFailedSaving
+        default: self = .meetingFailedStopping
+        }
+    }
+}

@@ -447,6 +447,15 @@ enum NoteCombiner {
     /// excluded because reading audio may change it. These last checks narrow
     /// races; an uncooperative writer can still race a check and a file move.
     struct AudioFileSnapshot: Sendable {
+        /// Which file this is and when it last changed, plus a fingerprint
+        /// of its metadata. The status-change time catches an in-place edit
+        /// that restores size and modification time, but it also moves
+        /// whenever anything writes an extended attribute: sync clients and
+        /// the security agents on managed Macs tag files they look at, and on
+        /// such a Mac every recording read as "changed" while its audio was
+        /// exported. A status change counts as a change only when the
+        /// metadata did not change with it, which leaves the contents as the
+        /// only thing that could have.
         private struct Identity: Equatable, Sendable {
             let device: dev_t
             let inode: ino_t
@@ -455,6 +464,16 @@ enum NoteCombiner {
             let modifiedNanoseconds: Int
             let changedSeconds: Int
             let changedNanoseconds: Int
+            let metadata: Int
+
+            static func == (lhs: Self, rhs: Self) -> Bool {
+                guard lhs.device == rhs.device, lhs.inode == rhs.inode, lhs.size == rhs.size,
+                      lhs.modifiedSeconds == rhs.modifiedSeconds,
+                      lhs.modifiedNanoseconds == rhs.modifiedNanoseconds else { return false }
+                let statusUnchanged = lhs.changedSeconds == rhs.changedSeconds
+                    && lhs.changedNanoseconds == rhs.changedNanoseconds
+                return statusUnchanged || lhs.metadata != rhs.metadata
+            }
         }
 
         let url: URL
@@ -493,8 +512,34 @@ enum NoteCombiner {
                 modifiedSeconds: info.st_mtimespec.tv_sec,
                 modifiedNanoseconds: info.st_mtimespec.tv_nsec,
                 changedSeconds: info.st_ctimespec.tv_sec,
-                changedNanoseconds: info.st_ctimespec.tv_nsec
+                changedNanoseconds: info.st_ctimespec.tv_nsec,
+                metadata: metadataFingerprint(at: url, mode: info.st_mode, flags: info.st_flags)
             )
+        }
+
+        /// Permissions, flags and every extended attribute's name and value.
+        /// Compared only within one run of Nook, so a seeded hash is enough.
+        private static func metadataFingerprint(at url: URL, mode: mode_t, flags: UInt32) -> Int {
+            var hasher = Hasher()
+            hasher.combine(mode)
+            hasher.combine(flags)
+            let path = url.path
+            let length = listxattr(path, nil, 0, XATTR_NOFOLLOW)
+            guard length > 0 else { return hasher.finalize() }
+            var names = [CChar](repeating: 0, count: length)
+            let read = listxattr(path, &names, length, XATTR_NOFOLLOW)
+            guard read > 0 else { return hasher.finalize() }
+            let list = names[0..<read].split(separator: 0).map { String(decoding: $0.map(UInt8.init(bitPattern:)), as: UTF8.self) }
+            for name in list.sorted() {
+                hasher.combine(name)
+                let size = getxattr(path, name, nil, 0, 0, XATTR_NOFOLLOW)
+                guard size > 0 else { hasher.combine(size); continue }
+                var value = [UInt8](repeating: 0, count: size)
+                let got = getxattr(path, name, &value, size, 0, XATTR_NOFOLLOW)
+                hasher.combine(got)
+                if got > 0 { hasher.combine(value[0..<got].hashValue) }
+            }
+            return hasher.finalize()
         }
     }
 
