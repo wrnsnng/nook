@@ -172,6 +172,55 @@ derived data path for tests when you are also running a signed local build.
 diagnosing this. It must never become a normal step for releases, which are
 expected to preserve permission grants across updates.
 
+## Building and testing in Amp orbs
+
+Nook's agent work runs in Amp orbs: a Linux orb holds the checkout, and a Mac
+satellite builds and tests. The Amp project starts satellites from the
+`macos-27` image, whose default Xcode is a stable Xcode 27.
+
+The Linux orb runs `.agents/setup`, which installs zsh (the scripts use
+`#!/bin/zsh`) and runs the release tooling tests. Linux can also run
+`python3 Scripts/changeset.py check --base origin/main`. Nothing else builds
+there: no Swift, no XcodeGen, and the model fetch is macOS only.
+
+On the Mac satellite:
+
+1. Start it with `mac_sidecar`, then run `Scripts/setup-mac-satellite.sh` once
+   with `mac_shell`. It installs the pinned XcodeGen, checks its checksum, puts
+   it on PATH for later `mac_shell` commands, and fetches the models.
+2. Run the build and test commands above with `mac_shell`. A clean Debug build
+   takes under a minute and the full test run about four.
+3. Edit files on the orb, never on the Mac. The mirror copies the orb to the
+   Mac before each command and overwrites Mac-side edits to tracked files.
+   Ignored files, such as the fetched models and `.build`, stay on the Mac.
+
+**The Mac mirror has no `.git`**, so rule 1's `git diff` cannot run there.
+Check `project.yml` against the committed project from the orb's copy instead:
+run `xcodegen generate` with `mac_shell`, copy the result back with
+`mac_download` (path `Nook.xcodeproj`, `local_dir` `.`), then run
+`git diff --exit-code -- Nook.xcodeproj` on the orb. After a `project.yml`
+change, that diff is the regenerated project to commit. Run these steps one at
+a time: a sync started before the orb edit lands copies the old file.
+
+To launch the app on a satellite, point it at a throwaway home and library so
+it never reads or writes real notes:
+
+```sh
+home=$(mktemp -d)
+HOME="$home" CFFIXED_USER_HOME="$home" \
+  .build/DerivedData/Build/Products/Debug/Nook.app/Contents/MacOS/Nook \
+  -storageDirectory "$home/Notes" > /tmp/nook.log 2>&1 &
+```
+
+`NotchPanelChoreographyTests` crashes the test host on macOS 27.2 satellites
+with an AppKit update-constraints exception from `NookTopPanel`; CI on macOS 26
+passes it. It is unknown whether real macOS 27 Macs crash too. Each crashed
+test host also leaves a "Nook quit unexpectedly" dialog on the satellite's
+screen.
+
+Signing and release still need the maintainer's credentials, which satellites
+do not have; see [docs/OPERATIONS.md](docs/OPERATIONS.md).
+
 ## Documentation map
 
 | File | Contents |

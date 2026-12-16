@@ -55,6 +55,9 @@ Agents are welcome here. Point yours at [AGENTS.md](AGENTS.md), which records
 the constraints this codebase enforces that a model will otherwise miss:
 regenerating the project after adding files, Swift 6 isolation at runtime,
 toolchain-dependent behaviour, the copy rules, and the local-first boundary.
+It also describes how to build and test in Amp orbs with a Mac satellite,
+where `Scripts/setup-mac-satellite.sh` prepares a fresh Mac. The script works
+on any clean Mac as a shortcut for steps 2 and 3 above.
 
 You remain responsible for what you submit. Say in the pull request what you
 verified yourself, particularly for anything touching capture, permissions, or
