@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Prepares a Linux Amp orb for Nook. Nook builds only on macOS, so the Swift
+# build and tests run on a Mac satellite (see AGENTS.md). A Linux orb can run
+# the release tooling tests and the changeset check.
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+# The repository's scripts start with #!/bin/zsh, as on macOS, and the tooling
+# tests run them directly.
+if ! command -v zsh >/dev/null 2>&1; then
+  echo "Installing zsh"
+  sudo=""
+  [[ "$(id -u)" -eq 0 ]] || sudo="sudo"
+  $sudo apt-get install -y -qq zsh || {
+    $sudo apt-get update -qq
+    $sudo apt-get install -y -qq zsh
+  }
+fi
+
+echo "Running release tooling tests"
+time PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s Scripts/Tests
