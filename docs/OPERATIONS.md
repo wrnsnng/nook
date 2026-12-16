@@ -167,6 +167,32 @@ before publishing; the summary and the order of items are a person's call.
 - Release notes live at `Releases/Nook-<version>.md` and are linked from
   [CHANGELOG.md](../CHANGELOG.md).
 
+### Crediting contributors
+
+When a change in the release came from a pull request proposed by an outside
+contributor (anyone not listed in [MAINTAINERS.md](../MAINTAINERS.md)), credit
+them by name or GitHub handle in the release note. Before running `version`,
+check the author of every pull request merged since the previous release
+(`gh pr view <number> --json author`); a changeset does not record who wrote
+the change, and squash or co-authored commits can hide it.
+
+Put the credit at the end of the bullet for their change, as a Markdown link
+to their GitHub profile, for example
+`Thanks to [@octocat](https://github.com/octocat).` Use the name or handle the
+contributor uses publicly, and leave the credit out if they ask not to be
+named. Several contributors to one change share one credit.
+
+`Releases/Nook-<version>.md` is the single source for all three places users
+read the notes, so the credit must be in it before signing:
+
+- the `v<version>` GitHub release body, which is that file plus the
+  "Built from" source link;
+- the appcast's embedded notes, which `Scripts/release-notes-html.py` renders
+  from that file before `generate_appcast` signs the feed. A plain `@handle`
+  is not linked there, which is why the credit uses a Markdown link. Adding a
+  credit after signing means regenerating and re-signing the feed; and
+- the CHANGELOG entry, which repeats the bullets.
+
 Commit the version, generated project, release note, and changelog update
 together. Do not include private release logs or notarization submission IDs.
 

@@ -23,6 +23,11 @@ section: Recording
 - `section` (optional): changesets with the same section are grouped under one
   bold heading in the release note.
 
+If you are contributing from outside the maintainer team, you may end your note
+with `Thanks to [@your-handle](https://github.com/your-handle).` The maintainer
+preparing the release adds it if you don't, and leaves it out if you ask; see
+[docs/OPERATIONS.md](../docs/OPERATIONS.md#crediting-contributors).
+
 A pull request that only touches docs, tests or CI needs none. For
 anything else nobody will notice, add the `no-changeset` label.
 
