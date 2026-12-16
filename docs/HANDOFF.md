@@ -32,8 +32,12 @@ were verified against their EdDSA signatures and byte-compared after upload,
 and each delta applied to its base app reproduces the signed 1.24.1 app file
 for file. On the satellite, installed 1.24.0 updated itself to 1.24.1 through
 Check for Updates against a private copy of the feed, keeping its signature
-and designated requirement. The previous appcast is retained privately for
-rollback.
+and designated requirement. After publication the maintainer confirmed the
+1.24.0 to 1.24.1 update worked on his own MacBook through Check for Updates;
+the rest of the hands-on acceptance was not done.
+The previous appcast is retained privately for rollback. The release notes
+credit @specificspacific for PR #59, added after publication to the GitHub
+release body but not to the signed appcast notes.
 
 Before it, 1.24.0 (build 44, October 15): Zoom speaker names (PR #51), early
 library browsing while a large library loads (PR #46) and Dock presence
