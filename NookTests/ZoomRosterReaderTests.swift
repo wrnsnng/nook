@@ -196,6 +196,8 @@ struct ZoomRosterReaderTests {
     func noAudioConnectedIsAStatusNotAName() {
         #expect(ZoomRosterParser.tile(from: "Bani Singh, No audio connected")?.name == "Bani Singh")
         #expect(ZoomRosterParser.tile(from: "Bani Singh, No audio connected, Video off")?.name == "Bani Singh")
+        // A name that merely contains the letters stays whole.
+        #expect(ZoomRosterParser.tile(from: "Rossi, Claudio, Computer audio muted")?.name == "Rossi, Claudio")
         let reading = ZoomRosterParser.reading(from: window(tiles: [
             tile("Bani Singh, No audio connected, Video off", 160, 90),
             tile("Bani Singh, Computer audio muted, Video off", 160, 90),

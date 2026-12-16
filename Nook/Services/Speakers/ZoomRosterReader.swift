@@ -192,8 +192,9 @@ enum ZoomRosterParser {
         // Zoom 7.2 adds "No audio connected" for someone who has joined
         // without audio; read as part of the name, it made a second
         // participant out of everyone who joined that way. Any trailing field
-        // about audio or video is Zoom's, not a person's.
-        if lower.contains("audio") || lower.hasPrefix("video ") || lower.hasPrefix("telephone")
+        // about audio or video is Zoom's, not a person's. "Audio" must be a
+        // whole word: a substring match peeled "Claudio" off "Rossi, Claudio".
+        if lower.split(separator: " ").contains("audio") || lower.hasPrefix("video ") || lower.hasPrefix("telephone")
             || lower.hasPrefix("screen sharing") || lower == "pinned" || lower == "spotlighted" {
             return .some(nil)
         }
