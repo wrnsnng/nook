@@ -366,6 +366,80 @@ struct AudioExtractionTests {
         #expect(FileManager.default.fileExists(atPath: output.path))
     }
 
+    /// Right after a meeting, a first failure is followed by a pause and a
+    /// fresh attempt, which is what a later Recover used to achieve by hand.
+    @MainActor
+    @Test
+    func aJustFinishedRecordingIsTriedAgainAfterAPause() async throws {
+        var attempts = 0
+        var waits: [Duration] = []
+        var failures: [Bool] = []
+        try await AudioExtractor.extractAudioAllowingFilesToSettle(
+            from: [URL(fileURLWithPath: "/synthetic/capture.mp4")],
+            to: URL(fileURLWithPath: "/synthetic/audio.m4a"),
+            delays: [.seconds(3), .seconds(10)],
+            extract: { _, _ in
+                attempts += 1
+                if attempts < 3 { throw AudioExtractionError.filesChanged }
+            },
+            sleep: { waits.append($0) },
+            onFailure: { _, willRetry in failures.append(willRetry) }
+        )
+        #expect(attempts == 3)
+        #expect(waits == [.seconds(3), .seconds(10)])
+        #expect(failures == [true, true])
+    }
+
+    /// Once the pauses run out the last error stands, so the meeting still
+    /// falls back to its live captions rather than waiting forever.
+    @MainActor
+    @Test
+    func persistentFailuresStillFailAfterTheLastAttempt() async throws {
+        var attempts = 0
+        var failures: [Bool] = []
+        await #expect(throws: AudioExtractionError.self) {
+            try await AudioExtractor.extractAudioAllowingFilesToSettle(
+                from: [], to: URL(fileURLWithPath: "/synthetic/audio.m4a"),
+                delays: [.seconds(3)],
+                extract: { _, _ in attempts += 1; throw AudioExtractionError.invalidExport },
+                sleep: { _ in },
+                onFailure: { _, willRetry in failures.append(willRetry) }
+            )
+        }
+        #expect(attempts == 2)
+        #expect(failures == [true, false])
+    }
+
+    /// Cancelling a meeting, or a temporary folder that cannot be removed,
+    /// is not something waiting would change.
+    @MainActor
+    @Test(arguments: ["cancelled", "cleanup"])
+    func someFailuresAreNotRetried(kind: String) async throws {
+        var attempts = 0
+        let error: any Error = kind == "cancelled"
+            ? CancellationError()
+            : AudioExtractionError.cleanupFailed(URL(fileURLWithPath: "/synthetic/staging"))
+        await #expect(throws: (any Error).self) {
+            try await AudioExtractor.extractAudioAllowingFilesToSettle(
+                from: [], to: URL(fileURLWithPath: "/synthetic/audio.m4a"),
+                extract: { _, _ in attempts += 1; throw error },
+                sleep: { _ in }
+            )
+        }
+        #expect(attempts == 1)
+    }
+
+    /// The journal names the kind of failure without its text.
+    @MainActor
+    @Test
+    func preparationFailuresAreLoggedByKind() {
+        #expect(NookEventLog.Event(audioPreparationFailure: AudioExtractionError.filesChanged) == .audioFailedFilesChanged)
+        #expect(NookEventLog.Event(audioPreparationFailure: NoteCombiner.CombineError.audioChanged) == .audioFailedFilesChanged)
+        #expect(NookEventLog.Event(audioPreparationFailure: AudioExtractionError.invalidExport) == .audioFailedUnverifiedExport)
+        #expect(NookEventLog.Event(audioPreparationFailure: POSIXError(.EACCES)) == .audioFailedFileSystem)
+        #expect(NookEventLog.Event(audioPreparationFailure: NSError(domain: AVFoundationErrorDomain, code: -11800)) == .audioFailedMedia)
+    }
+
     private struct Tone {
         let frequency: Double
         let right: Double?
