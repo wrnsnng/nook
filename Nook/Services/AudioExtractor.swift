@@ -203,3 +203,54 @@ enum AudioExtractionError: LocalizedError {
         }
     }
 }
+
+extension AudioExtractor {
+    /// How long to wait before each further attempt when preparing a
+    /// just-finished recording fails.
+    static let settlingDelays: [Duration] = [.seconds(3), .seconds(10)]
+
+    /// Prepares a recording that has only just been finished, trying again
+    /// after a pause when the first attempt fails.
+    ///
+    /// On a managed Mac every meeting failed here, seconds after it ended,
+    /// and fell back to its live captions, yet Recover on the same files
+    /// succeeded later. Whatever looked at the new files right after they
+    /// were written (security software scanning them, most likely) had
+    /// finished by then. Waiting a few seconds does what Recover did, without
+    /// costing the meeting its full transcript, separated voices and names.
+    /// Each attempt checks the files afresh, so the guards against replaced
+    /// or edited recordings are unchanged.
+    @MainActor
+    static func extractAudioAllowingFilesToSettle(
+        from recordingURLs: [URL],
+        to audioURL: URL,
+        delays: [Duration] = settlingDelays,
+        extract: ([URL], URL) async throws -> Void = { urls, destination in
+            try await AudioExtractor.extractAudio(from: urls, to: destination)
+        },
+        sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        onFailure: (any Error, _ willRetry: Bool) -> Void = { _, _ in }
+    ) async throws {
+        var remaining = delays[...]
+        while true {
+            do {
+                try await extract(recordingURLs, audioURL)
+                return
+            } catch {
+                let willRetry = isWorthRetrying(error) && !remaining.isEmpty
+                onFailure(error, willRetry)
+                guard willRetry, let delay = remaining.popFirst() else { throw error }
+                try await sleep(delay)
+                try Task.checkCancellation()
+            }
+        }
+    }
+
+    /// A cancelled meeting stays cancelled, and a temporary folder that
+    /// could not be removed will not be removed by trying again.
+    static func isWorthRetrying(_ error: any Error) -> Bool {
+        if error is CancellationError { return false }
+        if case AudioExtractionError.cleanupFailed = error { return false }
+        return true
+    }
+}

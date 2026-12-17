@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 /// A small local journal of operational state changes.
@@ -49,6 +50,18 @@ enum NookEventLog {
         case meetingFailedTranscribing = "meeting.failed-transcribing"
         case meetingFailedSeparating = "meeting.failed-separating"
         case meetingFailedSaving = "meeting.failed-saving"
+        case meetingAudioRetrying = "meeting.audio-retrying"
+        case meetingAudioPreparedOnRetry = "meeting.audio-prepared-on-retry"
+        case audioFailedFilesChanged = "audio.failed-files-changed"
+        case audioFailedNoAudioTrack = "audio.failed-no-audio-track"
+        case audioFailedUnreadableTimeline = "audio.failed-unreadable-timeline"
+        case audioFailedUnverifiedExport = "audio.failed-unverified-export"
+        case audioFailedNoExporter = "audio.failed-no-exporter"
+        case audioFailedCleanup = "audio.failed-cleanup"
+        case audioFailedCancelled = "audio.failed-cancelled"
+        case audioFailedFileSystem = "audio.failed-file-system"
+        case audioFailedMedia = "audio.failed-media"
+        case audioFailedOther = "audio.failed-other"
         case summaryGenerated = "summary.generated"
         case summaryGenerationFailed = "summary.generation-failed"
         case summaryModelUnavailable = "summary.model-unavailable"
@@ -156,6 +169,29 @@ extension NookEventLog.Event {
         case .processing(.separatingSpeakers): self = .meetingFailedSeparating
         case .processing(.summarizing), .processing(.saving): self = .meetingFailedSaving
         default: self = .meetingFailedStopping
+        }
+    }
+}
+
+extension NookEventLog.Event {
+    /// What kind of error stopped a recording's audio from being prepared:
+    /// the case or error domain only, never its text, which can hold paths.
+    init(audioPreparationFailure error: any Error) {
+        switch error {
+        case AudioExtractionError.filesChanged, NoteCombiner.CombineError.audioChanged:
+            self = .audioFailedFilesChanged
+        case AudioExtractionError.noAudioTrack: self = .audioFailedNoAudioTrack
+        case AudioExtractionError.invalidTimeline: self = .audioFailedUnreadableTimeline
+        case AudioExtractionError.invalidExport: self = .audioFailedUnverifiedExport
+        case AudioExtractionError.cannotCreateExporter: self = .audioFailedNoExporter
+        case AudioExtractionError.cleanupFailed: self = .audioFailedCleanup
+        case is CancellationError: self = .audioFailedCancelled
+        default:
+            switch (error as NSError).domain {
+            case NSCocoaErrorDomain, NSPOSIXErrorDomain: self = .audioFailedFileSystem
+            case AVFoundationErrorDomain: self = .audioFailedMedia
+            default: self = .audioFailedOther
+            }
         }
     }
 }

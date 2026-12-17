@@ -1348,10 +1348,17 @@ final class MeetingCoordinator: ObservableObject {
             liveSegments = await liveTranscriber.stop()
             try Task.checkCancellation()
             phase = .processing(.preparing)
-            try await AudioExtractor.extractAudio(
+            var preparationFailed = false
+            try await AudioExtractor.extractAudioAllowingFilesToSettle(
                 from: recordingURLs,
-                to: audioURL
+                to: audioURL,
+                onFailure: { error, willRetry in
+                    preparationFailed = true
+                    NookEventLog.write(.init(audioPreparationFailure: error))
+                    if willRetry { NookEventLog.write(.meetingAudioRetrying) }
+                }
             )
+            if preparationFailed { NookEventLog.write(.meetingAudioPreparedOnRetry) }
             try Task.checkCancellation()
 
             phase = .processing(.refining)
